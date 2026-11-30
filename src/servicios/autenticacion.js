@@ -19,6 +19,7 @@ export const registrarJugador = (datos) =>
 
 // Con un token vigente entrega uno nuevo (renovación silenciosa).
 export const renovarToken = () => api.post('/api/v1/auth/refresh')
+export const eliminarCuentaPropia = () => api.delete('/api/v1/auth/me')
 
 // Gestión de cuentas: solo ADMIN (el backend responde 403 a otros roles).
 export const listarCuentas = () => api.get('/api/v1/auth/users')

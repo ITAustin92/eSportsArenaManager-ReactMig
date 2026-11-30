@@ -2,17 +2,13 @@ import './TarjetaTorneo.css'
 import { Link } from 'react-router-dom'
 import BadgeEstado from '../compartidos/BadgeEstado'
 import { ESTADOS_TORNEO, etiqueta } from '../../logica/estados.js'
-import { cierreInscripcion, formatearFecha, imagenJuego } from '../../logica/torneos.js'
+import { cierreInscripcion, formatearFecha, imagenTorneo } from '../../logica/torneos.js'
 
 function TarjetaTorneo({ torneo, juego, rutaDetalle = '/torneos/' }) {
+	const imagen = imagenTorneo(torneo, juego)
 	return (
 		<article className="tarjeta-torneo card h-100">
-			<img
-				className="tarjeta-torneo-portada"
-				src={imagenJuego(juego)}
-				alt={'Torneo de ' + (juego?.nombre ?? 'eSports')}
-				loading="lazy"
-			/>
+			{imagen && <img className="tarjeta-torneo-portada" src={imagen} alt="" loading="lazy" />}
 			<div className="card-body d-flex flex-column">
 				<div>
 					<BadgeEstado estado={etiqueta(ESTADOS_TORNEO, torneo.state)} />

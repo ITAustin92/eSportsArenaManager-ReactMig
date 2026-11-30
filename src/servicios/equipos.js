@@ -8,6 +8,8 @@ export const crearEquipo = (equipo) => api.post('/api/v1/teams', equipo)
 export const actualizarEquipo = (id, equipo) => api.put('/api/v1/teams/' + id, equipo)
 // El backend no borra físicamente: deja el equipo INACTIVO.
 export const desactivarEquipo = (id) => api.delete('/api/v1/teams/' + id)
+export const eliminarEquipo = (id) => api.delete('/api/v1/teams/' + id + '/archive')
+export const salirDeEquipo = (id) => api.delete('/api/v1/teams/' + id + '/membership')
 
 // msvc-user-service: buscar integrantes por nickname y ver perfiles.
 export const buscarUsuarioPorNickname = (nickname) =>

@@ -22,6 +22,7 @@ import {
 	admiteInscripciones,
 	cierreInscripcion,
 	inscripcionVigente,
+	imagenTorneo,
 	formatearFecha,
 	formatearFechaHora,
 	nombreEquipo,
@@ -66,10 +67,19 @@ export function ContenidoDetalle({ detalle, mostrarAcciones = true }) {
 	const vigentes = inscripciones.filter(inscripcionVigente)
 	const maximo = torneo.maxParticipants ?? 16
 	const fallos = detalle.fallos ?? []
+	const imagen = imagenTorneo(torneo, juego)
 	const cuposDisponibles = !fallos.includes('inscripciones')
 	return (
 		<>
+			{imagen && (
+				<img
+					className="detalle-torneo-banner"
+					src={imagen}
+					alt={'Banner del torneo ' + torneo.name}
+				/>
+			)}
 			<section className="panel detalle-cabecera mb-4">
+				{torneo.archivedAt && <p role="status">Torneo retirado. Puedes consultar su historial.</p>}
 				<p className="sobretitulo">{juego?.nombre ?? 'Torneo'}</p>
 				<h1>{torneo.name}</h1>
 				<BadgeEstado estado={etiqueta(ESTADOS_TORNEO, torneo.state)} />

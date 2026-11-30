@@ -37,7 +37,7 @@ function PanelAdmin() {
 				))}
 			</div>
 			<div id={'panel-' + activa} role="tabpanel" aria-labelledby={'tab-' + activa}>
-				<Componente />
+				<Componente irAJuegos={() => setActiva('juegos')} />
 			</div>
 		</>
 	)

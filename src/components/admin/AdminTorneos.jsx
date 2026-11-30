@@ -9,6 +9,7 @@ import useCarga from '../../hooks/useCarga'
 import {
 	actualizarTorneo,
 	cancelarTorneo,
+	eliminarTorneo,
 	crearTorneo,
 	listarJuegosActivos,
 	listarTorneos,
@@ -16,11 +17,12 @@ import {
 import { listarUsuarios } from '../../servicios/equipos.js'
 import { ESTADOS_TORNEO, etiqueta } from '../../logica/estados.js'
 import { formatearFecha, hoyISO, opcionesEstadoTorneo } from '../../logica/torneos.js'
+import { rutaBannerTorneo } from '../../logica/torneos.js'
 import { hayErrores, validarTorneo } from '../../logica/validaciones.js'
 
 // CRUD de torneos: POST/PUT/DELETE /api/v1/tournaments (solo ADMIN).
 // DELETE no borra el registro: lo deja CANCELLED (las inscripciones conservan su referencia).
-function AdminTorneos() {
+function AdminTorneos({ irAJuegos }) {
 	const { datos, error, cargando, recargar } = useCarga(async () => {
 		const [torneos, juegos, usuarios] = await Promise.all([
 			listarTorneos(),
@@ -39,15 +41,43 @@ function AdminTorneos() {
 	const [errores, setErrores] = useState({})
 	const [errorAccion, setErrorAccion] = useState('')
 	const [aviso, setAviso] = useState('')
+	const [leyendoBanner, setLeyendoBanner] = useState(false)
+	const [errorBanner, setErrorBanner] = useState('')
+	const cambiarBanner = (evento) => {
+		const archivo = evento.target.files?.[0]
+		if (!archivo) return
+		evento.target.value = ''
+		if (
+			!['image/png', 'image/jpeg', 'image/webp'].includes(archivo.type) ||
+			archivo.size > 1024 * 1024
+		) {
+			setErrorBanner('Selecciona una imagen PNG, JPEG o WebP de hasta 1 MB.')
+			return
+		}
+		setErrorBanner('')
+		setLeyendoBanner(true)
+		const lector = new FileReader()
+		lector.onload = () => {
+			setFormulario((actual) => actual && { ...actual, banner: lector.result })
+			setLeyendoBanner(false)
+		}
+		lector.onerror = () => {
+			setErrorBanner('No se pudo leer la imagen.')
+			setLeyendoBanner(false)
+		}
+		lector.readAsDataURL(archivo)
+	}
 	const cambiar = (e) => setFormulario((a) => ({ ...a, [e.target.name]: e.target.value }))
 	const abrir = (t) => {
 		setErrores({})
+		setErrorBanner('')
 		setErrorAccion('')
 		setAviso('')
 		setFormulario(
 			t
 				? {
 						id: t.tournamentId,
+						bannerActual: t.hasBanner ? rutaBannerTorneo(t) : null,
 						name: t.name,
 						gameId: String(t.gameId),
 						organizerId: String(t.organizerId),
@@ -55,14 +85,16 @@ function AdminTorneos() {
 						endDate: t.endDate,
 						state: t.state,
 						maxParticipants: t.maxParticipants ?? 16,
-						registrationDeadline: t.registrationDeadline
-							? new Date(
-									new Date(t.registrationDeadline).getTime() -
-										new Date(t.registrationDeadline).getTimezoneOffset() * 60000,
-								)
-									.toISOString()
-									.slice(0, 16)
-							: '',
+						closePreviousDay: t.closePreviousDay === true,
+						registrationDeadline:
+							!t.closePreviousDay && t.registrationDeadline
+								? new Date(
+										new Date(t.registrationDeadline).getTime() -
+											new Date(t.registrationDeadline).getTimezoneOffset() * 60000,
+									)
+										.toISOString()
+										.slice(0, 16)
+								: '',
 					}
 				: {
 						name: '',
@@ -72,6 +104,7 @@ function AdminTorneos() {
 						endDate: '',
 						state: 'UPCOMING',
 						maxParticipants: 16,
+						closePreviousDay: false,
 						registrationDeadline: '',
 					},
 		)
@@ -86,15 +119,18 @@ function AdminTorneos() {
 		}
 		const cuerpo = {
 			name: formulario.name.trim(),
+			banner: formulario.banner,
 			gameId: Number(formulario.gameId),
 			organizerId: Number(formulario.organizerId),
 			startDate: formulario.startDate,
 			endDate: formulario.endDate,
 			state: formulario.state,
 			maxParticipants: Number(formulario.maxParticipants),
-			registrationDeadline: formulario.registrationDeadline
-				? new Date(formulario.registrationDeadline).toISOString()
-				: null,
+			closePreviousDay: formulario.closePreviousDay,
+			registrationDeadline:
+				!formulario.closePreviousDay && formulario.registrationDeadline
+					? new Date(formulario.registrationDeadline).toISOString()
+					: null,
 		}
 		try {
 			if (formulario.id) {
@@ -117,6 +153,24 @@ function AdminTorneos() {
 		try {
 			await cancelarTorneo(t.tournamentId)
 			setAviso('Torneo cancelado.')
+			recargar()
+		} catch (fallo) {
+			setErrorAccion(fallo.message)
+		}
+	}
+	const eliminar = async (torneo) => {
+		if (
+			!window.confirm(
+				'¿Eliminar "' + torneo.name + '"? Se retirará del catálogo y conservará su historial.',
+			)
+		) {
+			return
+		}
+		setErrorAccion('')
+		try {
+			await eliminarTorneo(torneo.tournamentId)
+			setFormulario(null)
+			setAviso('Torneo eliminado.')
 			recargar()
 		} catch (fallo) {
 			setErrorAccion(fallo.message)
@@ -222,17 +276,69 @@ function AdminTorneos() {
 									<Campo
 										id="torneo-cierre"
 										nombre="registrationDeadline"
-										etiqueta="Cierre de inscripción"
+										etiqueta="Hora de cierre de inscripción"
 										tipo="datetime-local"
-										valor={formulario.registrationDeadline}
+										valor={formulario.closePreviousDay ? '' : formulario.registrationDeadline}
 										onCambiar={cambiar}
+										disabled={formulario.closePreviousDay}
 										ayuda="Hora local de tu dispositivo. Vacío: inicio del torneo en Chile."
 										error={errores.registrationDeadline}
 									/>
+									<div className="form-check mb-3">
+										<input
+											id="torneo-cierre-anterior"
+											type="checkbox"
+											className="form-check-input"
+											checked={formulario.closePreviousDay}
+											onChange={(e) => {
+												const marcado = e.target.checked
+												setFormulario((actual) => ({ ...actual, closePreviousDay: marcado }))
+												setErrores((actual) => ({ ...actual, registrationDeadline: undefined }))
+											}}
+										/>
+										<label htmlFor="torneo-cierre-anterior" className="form-check-label">
+											Cerrar el día anterior a las 23:50 (hora de Santiago)
+										</label>
+									</div>
 								</div>
 							</div>
+							<div className="mt-3">
+								<label htmlFor="torneo-banner" className="form-label">
+									Banner opcional
+								</label>
+								<input
+									id="torneo-banner"
+									type="file"
+									className="form-control"
+									accept="image/png,image/jpeg,image/webp"
+									onChange={cambiarBanner}
+									disabled={leyendoBanner}
+									aria-describedby="torneo-banner-ayuda"
+								/>
+								<p id="torneo-banner-ayuda" className="texto-secundario">
+									PNG, JPEG o WebP de hasta 1 MB. Puedes guardar el torneo sin foto.
+								</p>
+								<MensajeError>{errorBanner}</MensajeError>
+								{(formulario.banner ?? formulario.bannerActual) && (
+									<div className="mb-3">
+										<img
+											className="detalle-torneo-banner"
+											src={formulario.banner ?? formulario.bannerActual}
+											alt="Vista previa del banner"
+										/>
+										<Boton
+											variante="secundario"
+											onClick={() => setFormulario((actual) => ({ ...actual, banner: '' }))}
+										>
+											Quitar banner personalizado
+										</Boton>
+									</div>
+								)}
+							</div>
 							<div className="acciones">
-								<Boton type="submit">Guardar</Boton>
+								<Boton type="submit" disabled={leyendoBanner}>
+									Guardar
+								</Boton>
 								<Boton variante="secundario" onClick={() => setFormulario(null)}>
 									Cancelar
 								</Boton>
@@ -241,6 +347,9 @@ function AdminTorneos() {
 					) : (
 						<div className="acciones mb-4">
 							<Boton onClick={() => abrir(null)}>Nuevo torneo</Boton>
+							<Boton variante="secundario" onClick={irAJuegos}>
+								Registrar un juego nuevo
+							</Boton>
 						</div>
 					)}
 					<div className="panel table-responsive" role="region" aria-label="Torneos" tabIndex="0">
@@ -271,6 +380,9 @@ function AdminTorneos() {
 											<div className="tabla-acciones">
 												<Boton variante="secundario" onClick={() => abrir(t)}>
 													Editar
+												</Boton>
+												<Boton variante="secundario" onClick={() => eliminar(t)}>
+													Eliminar
 												</Boton>
 												{t.state !== 'CANCELLED' && (
 													<Boton variante="secundario" onClick={() => cancelar(t)}>

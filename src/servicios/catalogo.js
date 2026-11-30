@@ -11,7 +11,8 @@ export async function listarTodosLosJuegos() {
 }
 export const crearJuego = (juego) => api.post('/api/v1/games', juego)
 export const actualizarJuego = (id, juego) => api.put('/api/v1/games/' + id, juego)
-export const eliminarJuego = (id) => api.delete('/api/v1/games/' + id)
+export const eliminarJuego = (id) => api.delete('/api/v1/games/' + id + '/archive')
+export const desactivarJuego = (id) => api.delete('/api/v1/games/' + id)
 
 // ---- Torneos (msvc-tournament-service) ----
 export const listarTorneos = () => api.get('/api/v1/tournaments')
@@ -19,6 +20,7 @@ export const obtenerTorneo = (id) => api.get('/api/v1/tournaments/' + id)
 export const crearTorneo = (torneo) => api.post('/api/v1/tournaments', torneo)
 export const actualizarTorneo = (id, torneo) => api.put('/api/v1/tournaments/' + id, torneo)
 export const cancelarTorneo = (id) => api.delete('/api/v1/tournaments/' + id)
+export const eliminarTorneo = (id) => api.delete('/api/v1/tournaments/' + id + '/archive')
 
 // ---- Equipos (lectura pública) ----
 export const listarEquipos = () => api.get('/api/v1/teams')

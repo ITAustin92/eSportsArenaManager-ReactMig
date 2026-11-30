@@ -1,3 +1,4 @@
+import { API_URL } from '../config.js'
 import { ESTADOS_TORNEO } from './estados.js'
 
 const zona = 'America/Santiago'
@@ -50,7 +51,9 @@ export function cierreInscripcion(torneo) {
 }
 
 export const admiteInscripciones = (torneo) =>
-	torneo?.state === 'UPCOMING' && Date.parse(cierreInscripcion(torneo)) > Date.now()
+	!torneo?.archivedAt &&
+	torneo?.state === 'UPCOMING' &&
+	Date.parse(cierreInscripcion(torneo)) > Date.now()
 
 export const inscripcionVigente = (inscripcion) =>
 	!['CANCELLED', 'REJECTED'].includes(inscripcion.status)
@@ -59,20 +62,23 @@ export function imagenJuego(juego) {
 	if (juego?.imagen?.startsWith('/img/')) {
 		return juego.imagen
 	}
-	const nombre = juego?.nombre?.toLowerCase() ?? ''
-	if (nombre.includes('valorant')) {
-		return '/img/valorant.jpg'
+	const nombre = juego?.nombre?.trim().toLowerCase()
+	const portadas = {
+		valorant: '/img/valorant.jpg',
+		'league of legends': '/img/lol.png',
+		lol: '/img/lol.png',
+		'rocket league': '/img/rocket.png',
+		'street fighter 6': '/img/sf6.jpg',
 	}
-	if (nombre.includes('league')) {
-		return '/img/lol.png'
-	}
-	if (nombre.includes('rocket')) {
-		return '/img/rocket.png'
-	}
-	if (nombre.includes('street')) {
-		return '/img/sf6.jpg'
-	}
-	return '/img/hero/equipo-en-competencia.webp'
+	return Object.hasOwn(portadas, nombre) ? portadas[nombre] : null
+}
+
+export function rutaBannerTorneo(torneo) {
+	return API_URL + '/api/v1/tournaments/' + torneo.tournamentId + '/banner'
+}
+
+export function imagenTorneo(torneo, juego) {
+	return torneo.hasBanner ? rutaBannerTorneo(torneo) : imagenJuego(juego)
 }
 
 export function filtrarTorneos(torneos, filtros = {}) {

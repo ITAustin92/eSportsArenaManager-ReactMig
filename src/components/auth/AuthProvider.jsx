@@ -43,6 +43,13 @@ function AuthProvider({ children }) {
 		setSesion(null)
 	}, [])
 
+	const actualizarSesion = useCallback(async () => {
+		const token = leerSesion()?.token
+		if (!token) return
+		const respuesta = await renovarToken()
+		if (leerSesion()?.token === token) aplicar(respuesta)
+	}, [aplicar])
+
 	const cerrarAviso = useCallback(() => setExpirada(false), [])
 
 	useEffect(() => {
@@ -108,11 +115,21 @@ function AuthProvider({ children }) {
 			iniciarSesion,
 			registrarse,
 			cerrarSesion,
+			actualizarSesion,
 			expirada,
 			cerrarAviso,
 			errorSesion,
 		}),
-		[sesion, iniciarSesion, registrarse, cerrarSesion, expirada, cerrarAviso, errorSesion],
+		[
+			sesion,
+			iniciarSesion,
+			registrarse,
+			cerrarSesion,
+			actualizarSesion,
+			expirada,
+			cerrarAviso,
+			errorSesion,
+		],
 	)
 
 	return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>

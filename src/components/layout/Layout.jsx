@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import Cabecera from './Cabecera'
 import Navegacion from './Navegacion'
 import PieDePagina from './PieDePagina'
 import MensajeError from '../compartidos/MensajeError'
@@ -25,12 +24,7 @@ function Layout({ children }) {
 			<a className="salto-contenido" href="#contenido">
 				Saltar al contenido
 			</a>
-			{pathname !== '/' && (
-				<>
-					<Cabecera />
-					<Navegacion />
-				</>
-			)}
+			<Navegacion />
 			<main
 				id="contenido"
 				className={'container app-contenido' + (pathname === '/' ? ' app-contenido--inicio' : '')}

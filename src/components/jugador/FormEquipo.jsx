@@ -4,6 +4,7 @@ import Boton from '../compartidos/Boton'
 import MensajeError from '../compartidos/MensajeError'
 import { buscarUsuarioPorNickname } from '../../servicios/equipos.js'
 import { validarEquipo, hayErrores } from '../../logica/validaciones.js'
+import { validarAvatar } from '../../logica/perfil.js'
 
 // Formulario para crear o editar un equipo propio. El capitán es siempre la persona de la sesión
 // (el backend lo fuerza aunque alguien manipule el cuerpo de la petición).
@@ -23,6 +24,24 @@ function FormEquipo({ inicial, juegos, usuarios, capitan, onGuardar, onCancelar 
 	const [errores, setErrores] = useState({})
 	const [error, setError] = useState('')
 	const [guardando, setGuardando] = useState(false)
+	const [leyendoFoto, setLeyendoFoto] = useState(false)
+	const [errorFoto, setErrorFoto] = useState('')
+	const cambiarFoto = (evento) => {
+		const archivo = evento.target.files?.[0]
+		if (!archivo) return
+		evento.target.value = ''
+		const fallo =
+			archivo.size > 256 * 1024 ? 'La foto no puede superar 256 KB.' : validarAvatar(archivo)
+		setErrorFoto(fallo)
+		if (fallo) return
+
+		const lector = new FileReader()
+		setLeyendoFoto(true)
+		lector.onload = () => setDatos((actual) => ({ ...actual, photo: lector.result }))
+		lector.onerror = () => setErrorFoto('No se pudo leer la foto.')
+		lector.onloadend = () => setLeyendoFoto(false)
+		lector.readAsDataURL(archivo)
+	}
 	const nombreDe = (id) => {
 		const u = [...usuarios, ...hallados].find((x) => x.usuarioId === id)
 		return u ? u.nombre + ' (@' + u.nickname + ')' : 'Usuario #' + id
@@ -76,6 +95,7 @@ function FormEquipo({ inicial, juegos, usuarios, capitan, onGuardar, onCancelar 
 				capitanId: capitan.userId,
 				juegoPrincipalId: Number(datos.juegoPrincipalId),
 				estado: datos.estado,
+				photo: datos.photo,
 				miembros: datos.miembros.map((m) => ({
 					usuarioId: m.usuarioId,
 					rolDentroEquipo: m.rolDentroEquipo.trim(),
@@ -89,6 +109,45 @@ function FormEquipo({ inicial, juegos, usuarios, capitan, onGuardar, onCancelar 
 	return (
 		<form className="panel formulario-admin mb-4" noValidate onSubmit={enviar}>
 			<h2>{inicial ? 'Editar equipo' : 'Nuevo equipo'}</h2>
+			<div className="mb-3">
+				{datos.photo && (
+					<img
+						className="rounded-circle object-fit-cover mb-2"
+						src={datos.photo}
+						alt="Vista previa de la foto del equipo"
+						width="64"
+						height="64"
+					/>
+				)}
+				<label htmlFor="equipo-foto" className="form-label d-block">
+					Foto del equipo
+				</label>
+				<input
+					id="equipo-foto"
+					type="file"
+					className="form-control"
+					accept="image/png,image/jpeg,image/webp"
+					onChange={cambiarFoto}
+					disabled={leyendoFoto || guardando}
+					aria-describedby="equipo-foto-ayuda"
+				/>
+				<small id="equipo-foto-ayuda" className="campo-ayuda">
+					PNG, JPEG o WebP de hasta 256 KB.
+				</small>
+				{datos.photo && (
+					<Boton
+						variante="secundario"
+						disabled={leyendoFoto || guardando}
+						onClick={() => {
+							setDatos((actual) => ({ ...actual, photo: '' }))
+							setErrorFoto('')
+						}}
+					>
+						Quitar foto
+					</Boton>
+				)}
+				<MensajeError>{errorFoto}</MensajeError>
+			</div>
 			<div className="row g-3">
 				<div className="col-12 col-md-6">
 					<Campo
@@ -178,7 +237,7 @@ function FormEquipo({ inicial, juegos, usuarios, capitan, onGuardar, onCancelar 
 			</div>
 			<MensajeError>{error}</MensajeError>
 			<div className="acciones">
-				<Boton type="submit" disabled={guardando}>
+				<Boton type="submit" disabled={guardando || leyendoFoto}>
 					{guardando ? 'Guardando…' : 'Guardar equipo'}
 				</Boton>
 				<Boton variante="secundario" onClick={onCancelar}>

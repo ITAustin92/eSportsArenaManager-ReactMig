@@ -93,7 +93,11 @@ export function validarTorneo(datos, { esNuevo = true, hoy = '' } = {}) {
 	) {
 		errores.maxParticipants = 'Los cupos deben ser un entero mayor o igual a 2.'
 	}
-	if (datos.registrationDeadline && !Number.isFinite(Date.parse(datos.registrationDeadline))) {
+	if (
+		!datos.closePreviousDay &&
+		datos.registrationDeadline &&
+		!Number.isFinite(Date.parse(datos.registrationDeadline))
+	) {
 		errores.registrationDeadline = 'Selecciona una fecha y hora válidas.'
 	}
 

@@ -2,7 +2,6 @@ import './Hero.css'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fondoHero } from './heroMedia'
-import Navegacion from '../layout/Navegacion'
 
 function IconoHero({ tipo }) {
 	return (
@@ -121,12 +120,6 @@ function Hero() {
 					/>
 				)}
 			</div>
-			<div className="hero-anuncio">
-				Tu próximo desafío comienza aquí <span aria-hidden="true">↗</span>
-			</div>
-			<header className="hero-cabecera">
-				<Navegacion integrada />
-			</header>
 			<div className="hero-cuerpo container">
 				<div className="hero-presentacion">
 					<p className="hero-identidad">eSports Arena Manager</p>

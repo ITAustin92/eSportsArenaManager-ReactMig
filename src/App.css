@@ -1,7 +1,10 @@
 .app {
+	--ancho-navegacion: 5.85rem;
+	--alto-navegacion: 3.6rem;
 	min-height: 100vh;
 	display: flex;
 	flex-direction: column;
+	padding-inline-start: var(--ancho-navegacion);
 }
 .app-contenido {
 	flex: 1;
@@ -10,14 +13,21 @@
 }
 .salto-contenido {
 	position: absolute;
-	left: 1rem;
+	inset-inline-start: calc(var(--ancho-navegacion) + 1rem);
 	top: -5rem;
-	z-index: 10;
+	z-index: 30;
 	padding: 0.75rem;
 	background: var(--color-superficie);
 }
 .salto-contenido:focus {
 	top: 0.5rem;
+}
+
+@media (max-width: 767px) {
+	.app {
+		--ancho-navegacion: 0rem;
+		padding-block-end: calc(var(--alto-navegacion) + env(safe-area-inset-bottom));
+	}
 }
 .aviso-sesion {
 	display: flex;

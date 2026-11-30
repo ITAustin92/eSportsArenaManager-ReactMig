@@ -11,22 +11,31 @@ import {
 	actualizarEquipo,
 	crearEquipo,
 	desactivarEquipo,
-	equiposDeCapitan,
+	eliminarEquipo,
+	listarEquipos,
+	salirDeEquipo,
 	listarUsuarios,
 } from '../../servicios/equipos.js'
 import { ESTADOS_EQUIPO, etiqueta } from '../../logica/estados.js'
 
-// CRUD de los equipos donde la persona es capitana (rol JUGADOR).
-// GET /teams/capitan/{userId} · POST /teams · PUT /teams/{id} · DELETE /teams/{id}
+// El capitán gestiona el equipo. Cada integrante puede retirarse.
 function MisEquipos() {
 	const { usuario } = useAuth()
 	const { datos, error, cargando, recargar } = useCarga(async () => {
 		const [equipos, juegos, usuarios] = await Promise.all([
-			equiposDeCapitan(usuario.userId),
+			listarEquipos(),
 			listarJuegosActivos(),
 			listarUsuarios(),
 		])
-		return { equipos, juegos, usuarios }
+		return {
+			equipos: equipos.filter(
+				(equipo) =>
+					equipo.capitanId === usuario.userId ||
+					equipo.miembros.some((m) => m.usuarioId === usuario.userId),
+			),
+			juegos,
+			usuarios,
+		}
 	}, [usuario.userId])
 	const [editando, setEditando] = useState(null) // null | 'nuevo' | equipo
 	const [aviso, setAviso] = useState('')
@@ -37,7 +46,7 @@ function MisEquipos() {
 			await crearEquipo(cuerpo)
 			setAviso('Equipo creado.')
 		} else {
-			await actualizarEquipo(editando.equipoId, cuerpo)
+			await actualizarEquipo(editando.equipoId, { ...cuerpo, expectedRevision: editando.revision })
 			setAviso('Equipo actualizado.')
 		}
 		setEditando(null)
@@ -51,6 +60,24 @@ function MisEquipos() {
 		try {
 			await desactivarEquipo(equipo.equipoId)
 			setAviso('Equipo desactivado.')
+			recargar()
+		} catch (fallo) {
+			setErrorAccion(fallo.message)
+		}
+	}
+	const cambiarParticipacion = async (equipo, eliminar) => {
+		const confirmacion = eliminar
+			? '¿Eliminar el equipo? Se retirará del catálogo y conservará su historial.'
+			: equipo.capitanId === usuario.userId
+				? '¿Salir del equipo? Otro integrante asumirá la capitanía. Si eres el único, el equipo se retirará.'
+				: '¿Salir del equipo?'
+		if (!window.confirm(confirmacion)) return
+		setErrorAccion('')
+		try {
+			const accion = eliminar ? eliminarEquipo : salirDeEquipo
+			await accion(equipo.equipoId)
+			setEditando(null)
+			setAviso(eliminar ? 'Equipo eliminado.' : 'Saliste del equipo.')
 			recargar()
 		} catch (fallo) {
 			setErrorAccion(fallo.message)
@@ -80,6 +107,7 @@ function MisEquipos() {
 											? null
 											: {
 													nombre: editando.nombre,
+													photo: editando.photo,
 													juegoPrincipalId: String(editando.juegoPrincipalId),
 													estado: editando.estado === 'INACTIVO' ? 'INACTIVO' : 'ACTIVO',
 													miembros: editando.miembros.map((m) => ({
@@ -108,7 +136,7 @@ function MisEquipos() {
 							)}
 							{datos.equipos.length === 0 ? (
 								<div className="panel">
-									<p className="mb-0">Todavía no eres capitán de ningún equipo.</p>
+									<p className="mb-0">Todavía no perteneces a ningún equipo.</p>
 								</div>
 							) : (
 								<div className="row g-4">
@@ -116,7 +144,18 @@ function MisEquipos() {
 										<article key={equipo.equipoId} className="col-12 col-md-6">
 											<div className="panel h-100">
 												<BadgeEstado estado={etiqueta(ESTADOS_EQUIPO, equipo.estado)} />
-												<h2 className="mt-2">{equipo.nombre}</h2>
+												<div className="d-flex align-items-center gap-3 mt-2 mb-2">
+													{equipo.photo && (
+														<img
+															className="rounded-circle object-fit-cover"
+															src={equipo.photo}
+															alt={'Foto de ' + equipo.nombre}
+															width="64"
+															height="64"
+														/>
+													)}
+													<h2 className="mb-0">{equipo.nombre}</h2>
+												</div>
 												<p className="texto-secundario">{nombreJuego(equipo.juegoPrincipalId)}</p>
 												<ul className="lista-etiquetas">
 													{equipo.miembros.map((m) => (
@@ -126,20 +165,36 @@ function MisEquipos() {
 													))}
 												</ul>
 												<div className="acciones">
+													{equipo.capitanId === usuario.userId && (
+														<>
+															<Boton
+																variante="secundario"
+																onClick={() => {
+																	setAviso('')
+																	setEditando(equipo)
+																}}
+															>
+																Editar
+															</Boton>
+															{equipo.estado !== 'INACTIVO' && (
+																<Boton variante="secundario" onClick={() => desactivar(equipo)}>
+																	Desactivar
+																</Boton>
+															)}
+															<Boton
+																variante="secundario"
+																onClick={() => cambiarParticipacion(equipo, true)}
+															>
+																Eliminar equipo
+															</Boton>
+														</>
+													)}
 													<Boton
 														variante="secundario"
-														onClick={() => {
-															setAviso('')
-															setEditando(equipo)
-														}}
+														onClick={() => cambiarParticipacion(equipo, false)}
 													>
-														Editar
+														Salir del equipo
 													</Boton>
-													{equipo.estado !== 'INACTIVO' && (
-														<Boton variante="secundario" onClick={() => desactivar(equipo)}>
-															Desactivar
-														</Boton>
-													)}
 												</div>
 											</div>
 										</article>

@@ -46,3 +46,14 @@
 		display: none;
 	}
 }
+
+.detalle-torneo-banner {
+	display: block;
+	width: 100%;
+	aspect-ratio: 4 / 1;
+	min-height: 9rem;
+	max-height: 24rem;
+	object-fit: cover;
+	border-radius: 1rem;
+	margin-bottom: 1rem;
+}

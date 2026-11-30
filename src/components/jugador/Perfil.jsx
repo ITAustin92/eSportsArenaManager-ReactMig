@@ -7,6 +7,7 @@ import EstadoCarga from '../compartidos/EstadoCarga'
 import MensajeError from '../compartidos/MensajeError'
 import useAuth from '../auth/useAuth'
 import useCarga from '../../hooks/useCarga'
+import { eliminarCuentaPropia } from '../../servicios/autenticacion.js'
 import { actualizarUsuario } from '../../servicios/equipos.js'
 import { cargarPerfil } from '../../servicios/perfil.js'
 import AvatarJugador from '../perfil/AvatarJugador'
@@ -17,7 +18,22 @@ import { formatearFechaHora } from '../../logica/torneos.js'
 
 // Perfil del jugador: datos de msvc-user-service (GET/PUT /api/v1/users/{id}) y estado de la sesión.
 function Perfil() {
-	const { usuario, sesion, rol } = useAuth()
+	const { usuario, sesion, rol, cerrarSesion } = useAuth()
+	const [errorEliminar, setErrorEliminar] = useState('')
+	const [eliminando, setEliminando] = useState(false)
+	const eliminar = async () => {
+		if (!window.confirm('¿Eliminar tu cuenta? Perderás el acceso y saldrás de tus equipos.')) return
+		setErrorEliminar('')
+		setEliminando(true)
+		try {
+			await eliminarCuentaPropia()
+			cerrarSesion()
+		} catch (fallo) {
+			setErrorEliminar(fallo.message)
+		} finally {
+			setEliminando(false)
+		}
+	}
 	const { datos, error, cargando, recargar } = useCarga(
 		() => cargarPerfil(usuario.userId),
 		[usuario.userId],
@@ -44,6 +60,10 @@ function Perfil() {
 							La sesión se mantiene al recargar la página y se renueva automáticamente antes de
 							vencer.
 						</p>
+						<MensajeError>{errorEliminar}</MensajeError>
+						<Boton variante="secundario" className="mt-3" disabled={eliminando} onClick={eliminar}>
+							{eliminando ? 'Eliminando…' : 'Eliminar mi cuenta'}
+						</Boton>
 					</div>
 				</section>
 				<section className="col-12 col-lg-7">
@@ -55,6 +75,7 @@ function Perfil() {
 					<section className="col-12">
 						<div className="panel">
 							<h2>Mis equipos</h2>
+							<Link to="/equipos">Gestionar mis equipos</Link>
 							{datos.equipos.length === 0 ? (
 								<p className="mb-0">
 									Aún no tienes equipos. <Link to="/equipos">Crea uno</Link>.
@@ -122,6 +143,7 @@ function Perfil() {
 }
 
 function FormPerfil({ perfil, onGuardado }) {
+	const { actualizarSesion } = useAuth()
 	const [datos, setDatos] = useState({
 		nombre: perfil.nombre,
 		nickname: perfil.nickname,
@@ -183,6 +205,11 @@ function FormPerfil({ perfil, onGuardado }) {
 			})
 			setAviso('Perfil actualizado.')
 			onGuardado()
+			if (perfil.nombre !== datos.nombre.trim()) {
+				actualizarSesion().catch(() => {
+					// El cambio ya se guardó. La renovación habitual actualizará el nombre.
+				})
+			}
 		} catch (fallo) {
 			setError(fallo.message)
 		} finally {

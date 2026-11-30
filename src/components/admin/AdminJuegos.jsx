@@ -8,6 +8,7 @@ import useCarga from '../../hooks/useCarga'
 import {
 	actualizarJuego,
 	crearJuego,
+	desactivarJuego,
 	eliminarJuego,
 	listarTodosLosJuegos,
 } from '../../servicios/catalogo.js'
@@ -76,7 +77,7 @@ function AdminJuegos() {
 			setErrorAccion(fallo.message)
 		}
 	}
-	const eliminar = async (juego) => {
+	const desactivar = async (juego) => {
 		if (
 			!window.confirm(
 				'¿Desactivar el juego "' + juego.nombre + '"? Dejará de aparecer en el catálogo.',
@@ -86,8 +87,25 @@ function AdminJuegos() {
 		}
 		setErrorAccion('')
 		try {
-			await eliminarJuego(juego.juegoId)
+			await desactivarJuego(juego.juegoId)
 			setAviso('Juego desactivado.')
+			recargar()
+		} catch (fallo) {
+			setErrorAccion(fallo.message)
+		}
+	}
+	const eliminar = async (juego) => {
+		if (
+			!window.confirm(
+				'¿Eliminar "' + juego.nombre + '"? Los torneos históricos conservarán la referencia.',
+			)
+		)
+			return
+		setErrorAccion('')
+		try {
+			await eliminarJuego(juego.juegoId)
+			setFormulario(null)
+			setAviso('Juego eliminado.')
 			recargar()
 		} catch (fallo) {
 			setErrorAccion(fallo.message)
@@ -201,8 +219,11 @@ function AdminJuegos() {
 												<Boton variante="secundario" onClick={() => abrir(j)}>
 													Editar
 												</Boton>
+												<Boton variante="secundario" onClick={() => eliminar(j)}>
+													Eliminar
+												</Boton>
 												{j.estado === 'ACTIVO' && (
-													<Boton variante="secundario" onClick={() => eliminar(j)}>
+													<Boton variante="secundario" onClick={() => desactivar(j)}>
 														Desactivar
 													</Boton>
 												)}

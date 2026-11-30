@@ -7,6 +7,10 @@ import { basename } from 'node:path'
 const API = process.env.ARENA_TEST_API_URL ?? 'http://localhost:8080'
 const API_AUTH_DIRECTA = process.env.ARENA_TEST_AUTH_URL ?? 'http://localhost:8099'
 const clave = 'Prueba123!'
+const imagenPrueba = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWl8AAAAASUVORK5CYII=',
+	'base64',
+)
 
 async function capturar(page, opciones) {
 	const path =
@@ -102,6 +106,64 @@ async function crearTorneo(request, admin, gameId = 5) {
 	)
 }
 
+test('la barra principal acompaña el catálogo y se adapta a móvil', async ({ page, request }) => {
+	const jugador = await registrar(request)
+	const perfilApi = API + '/api/v1/users/' + jugador.userId
+	const headers = cabeceras(jugador)
+	const perfil = await jsonOk(await request.get(perfilApi, { headers }), 200)
+	await jsonOk(
+		await request.put(perfilApi, {
+			headers,
+			data: { ...perfil, avatar: 'data:image/png;base64,' + imagenPrueba.toString('base64') },
+		}),
+		200,
+	)
+	await loginUI(page, jugador.username, clave)
+	await expect(page).toHaveURL(/\/torneos$/)
+	const barra = page.getByRole('navigation', { name: 'Principal' })
+	const torneos = barra.getByRole('link', { name: 'Torneos', exact: true })
+	await expect(torneos).toHaveAttribute('aria-current', 'page')
+	const enlacePerfil = barra.getByRole('link', { name: 'Mi perfil', exact: true })
+	await enlacePerfil.locator('img').click()
+	await expect(page).toHaveURL(/\/perfil$/)
+	await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible()
+	await torneos.click()
+	await expect(barra.getByRole('link', { name: 'Panel admin', exact: true })).toHaveCount(0)
+	const escritorio = await barra.boundingBox()
+	expect(escritorio.x).toBe(0)
+	expect(escritorio.width).toBeLessThan(110)
+	await page.screenshot({ path: test.info().outputPath('barra-torneos.png') })
+	const marca = barra.getByRole('link', { name: 'eSports Arena Manager', exact: true })
+	await marca.click()
+	await expect(page).toHaveURL(/\/$/)
+	await expect(barra.getByRole('link', { name: 'Inicio', exact: true })).toHaveAttribute(
+		'aria-current',
+		'page',
+	)
+	await expect(page.getByRole('heading', { name: 'Domina la arena' })).toBeVisible()
+
+	await page.setViewportSize({ width: 320, height: 660 })
+	const movil = await barra.boundingBox()
+	expect(movil.width).toBe(320)
+	expect(movil.y + movil.height).toBe(660)
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+	const etiqueta = barra.getByText('Inscribirme', { exact: true })
+	expect((await etiqueta.boundingBox()).height).toBeLessThan(16)
+	await torneos.click()
+	await expect(torneos).toHaveAttribute('aria-current', 'page')
+	await page.screenshot({ path: test.info().outputPath('barra-movil.png') })
+	await barra.getByRole('button', { name: 'Cerrar sesión', exact: true }).click()
+	await expect(page).toHaveURL(/\/login$/)
+	await expect(barra.getByRole('link', { name: 'Iniciar sesión', exact: true })).toBeVisible()
+
+	await page.setViewportSize({ width: 1280, height: 720 })
+	await loginUI(page, 'admin', 'admin123')
+	await expect(page).toHaveURL(/\/admin$/)
+	await marca.click()
+	await expect(page).toHaveURL(/\/$/)
+	await expect(page.getByRole('heading', { name: 'Domina la arena' })).toBeVisible()
+})
+
 test('catálogo público, detalle y redirección de una ruta privada', async ({ page }) => {
 	await page.goto('/torneos')
 	await expect(page.getByRole('heading', { name: 'Explorar torneos' })).toBeVisible()
@@ -146,8 +208,15 @@ test('jugador crea, edita y desactiva su equipo; otro jugador no puede modificar
 	await page.goto('/equipos')
 	await page.getByRole('button', { name: 'Crear equipo', exact: true }).click()
 	await page.getByLabel('Nombre del equipo').fill(nombre)
+	await page.getByLabel('Foto del equipo', { exact: true }).setInputFiles({
+		name: 'equipo.png',
+		mimeType: 'image/png',
+		buffer: imagenPrueba,
+	})
+	await expect(page.getByAltText('Vista previa de la foto del equipo')).toBeVisible()
 	await page.getByRole('button', { name: 'Guardar equipo', exact: true }).click()
 	await expect(page.getByText('Equipo creado.', { exact: true })).toBeVisible()
+	await expect(page.getByAltText('Foto de ' + nombre)).toBeVisible()
 	const equipos = await jsonOk(
 		await request.get(API + '/api/v1/teams/capitan/' + cuenta.userId, {
 			headers: cabeceras(cuenta),
@@ -163,8 +232,10 @@ test('jugador crea, edita y desactiva su equipo; otro jugador no puede modificar
 	expect(ajena.status()).toBe(403)
 	await page.getByRole('button', { name: 'Editar', exact: true }).click()
 	await page.getByLabel('Nombre del equipo').fill(nombre + ' editado')
+	await page.getByRole('button', { name: 'Quitar foto', exact: true }).click()
 	await page.getByRole('button', { name: 'Guardar equipo', exact: true }).click()
 	await expect(page.getByRole('heading', { name: nombre + ' editado', exact: true })).toBeVisible()
+	await expect(page.getByAltText('Foto de ' + nombre + ' editado')).toHaveCount(0)
 	page.once('dialog', (dialog) => dialog.accept())
 	await page.getByRole('button', { name: 'Desactivar', exact: true }).click()
 	await expect(page.getByText('Equipo desactivado.', { exact: true })).toBeVisible()
@@ -386,7 +457,7 @@ test('administrador crea, edita y cancela torneos desde React', async ({ page })
 	await page.getByLabel('Inicio', { exact: true }).fill('2099-12-20')
 	await page.getByLabel('Término', { exact: true }).fill('2099-12-21')
 	await page.getByLabel('Cupos máximos').fill('8')
-	await page.getByLabel('Cierre de inscripción').fill('2099-12-19T20:00')
+	await page.getByLabel('Hora de cierre de inscripción', { exact: true }).fill('2099-12-19T20:00')
 	await page.getByRole('button', { name: 'Guardar', exact: true }).click()
 	await expect(page.getByText('Torneo creado.', { exact: true })).toBeVisible()
 	await page
@@ -581,4 +652,215 @@ test('capturas actuales para el manual y la integración', async ({ page }) => {
 	await expect(page).toHaveURL(/\/admin$/)
 	await expect(page.getByText('Liga Master LoL 2027', { exact: true })).toBeVisible()
 	await capturar(page, { path: 'docs/ep3/capturas/admin.png', fullPage: true })
+})
+
+test('un integrante sale del equipo y el capitán puede transferir la capitanía y eliminarlo', async ({
+	request,
+	page,
+}) => {
+	const capitan = await registrar(request)
+	const integrante = await registrar(request)
+	const nuevoCapitan = await registrar(request)
+	const nombre = 'Equipo editable ' + unico()
+	const miembros = (cuentas) =>
+		cuentas.map((cuenta) => ({
+			usuarioId: cuenta.userId,
+			rolDentroEquipo: cuenta === capitan ? 'Capitán' : 'Titular',
+		}))
+	const equipo = await jsonOk(
+		await request.post(API + '/api/v1/teams', {
+			headers: cabeceras(capitan),
+			data: {
+				nombre,
+				capitanId: capitan.userId,
+				juegoPrincipalId: 1,
+				estado: 'ACTIVO',
+				miembros: miembros([capitan, integrante]),
+			},
+		}),
+		201,
+	)
+	const ruta = API + '/api/v1/teams/' + equipo.equipoId
+	expect(
+		(await request.delete(ruta + '/archive', { headers: cabeceras(integrante) })).status(),
+	).toBe(403)
+
+	const cambio = {
+		...equipo,
+		expectedRevision: equipo.revision,
+		miembros: miembros([capitan, integrante, nuevoCapitan]),
+	}
+	const editado = await jsonOk(
+		await request.put(ruta, { headers: cabeceras(capitan), data: cambio }),
+		200,
+	)
+	expect(editado.miembros).toHaveLength(3)
+	await loginUI(page, integrante.username, clave)
+	await expect(page).toHaveURL(/\/torneos$/)
+	await page.goto('/equipos')
+	const tarjeta = page.getByRole('article').filter({ hasText: nombre })
+	await expect(tarjeta).toBeVisible()
+	await expect(tarjeta.getByRole('button', { name: 'Editar' })).toHaveCount(0)
+	page.once('dialog', (dialog) => dialog.accept())
+	await tarjeta.getByRole('button', { name: 'Salir del equipo' }).click()
+	await expect(tarjeta).toHaveCount(0)
+	expect((await request.put(ruta, { headers: cabeceras(capitan), data: cambio })).status()).toBe(
+		409,
+	)
+	expect(
+		(await request.delete(ruta + '/membership', { headers: cabeceras(capitan) })).status(),
+	).toBe(204)
+	const transferido = await jsonOk(await request.get(ruta), 200)
+	expect(transferido.capitanId).toBe(nuevoCapitan.userId)
+	expect(transferido.miembros).toHaveLength(1)
+	expect(
+		(await request.delete(ruta + '/archive', { headers: cabeceras(nuevoCapitan) })).status(),
+	).toBe(204)
+	expect(await (await request.get(API + '/api/v1/teams')).json()).not.toEqual(
+		expect.arrayContaining([expect.objectContaining({ equipoId: equipo.equipoId })]),
+	)
+})
+
+test('el jugador elimina su cuenta y los tokens anteriores dejan de ser válidos', async ({
+	page,
+	request,
+}) => {
+	const jugador = await registrar(request)
+	const equipo = await jsonOk(
+		await request.post(API + '/api/v1/teams', {
+			headers: cabeceras(jugador),
+			data: {
+				nombre: 'Equipo del jugador eliminado ' + unico(),
+				capitanId: jugador.userId,
+				juegoPrincipalId: 1,
+				estado: 'ACTIVO',
+			},
+		}),
+		201,
+	)
+	await loginUI(page, jugador.username, clave)
+	await expect(page).toHaveURL(/\/torneos$/)
+	await page.goto('/perfil')
+	await page.getByRole('textbox', { name: 'Nombre', exact: true }).fill('Nombre corregido')
+	await page.getByRole('button', { name: 'Guardar cambios' }).click()
+	await expect(page.getByRole('link', { name: 'Mi perfil', exact: true })).toHaveAttribute(
+		'title',
+		/^Nombre corregido/,
+	)
+	await expect
+		.poll(async () => (await loginApi(request, jugador.username, clave)).nombre)
+		.toBe('Nombre corregido')
+	page.once('dialog', (dialog) => dialog.accept())
+	await page.getByRole('button', { name: 'Eliminar mi cuenta' }).click()
+	await expect(page).toHaveURL(/\/login$/)
+	const retirado = await jsonOk(await request.get(API + '/api/v1/teams/' + equipo.equipoId), 200)
+	expect(retirado.archivedAt).toBeTruthy()
+	expect(retirado.miembros).toHaveLength(0)
+	expect(
+		(await request.get(API + '/api/v1/auth/me', { headers: cabeceras(jugador) })).status(),
+	).toBe(401)
+	expect(
+		(
+			await request.post(API + '/api/v1/auth/login', {
+				data: { username: jugador.username, password: clave },
+			})
+		).status(),
+	).toBe(401)
+})
+
+test('el administrador puede guardar un banner y retirar juegos y torneos del catálogo', async ({
+	request,
+	page,
+}) => {
+	const admin = await loginApi(request)
+	const headers = cabeceras(admin)
+	const prueba = unico()
+	const juego = await jsonOk(
+		await request.post(API + '/api/v1/games', {
+			headers,
+			data: {
+				nombre: 'Juego sin portada ' + prueba,
+				genero: 'Deportes',
+				modalidad: '1v1',
+				jugadoresPorEquipo: 1,
+				estado: 'ACTIVO',
+			},
+		}),
+		201,
+	)
+	const base = {
+		gameId: juego.juegoId,
+		organizerId: 11,
+		startDate: '2099-12-20',
+		endDate: '2099-12-21',
+		maxParticipants: 4,
+	}
+	const nombre = 'Banner personalizado ' + prueba
+	await loginUI(page, 'admin', 'admin123')
+	await expect(page).toHaveURL(/\/admin$/)
+	await page.getByRole('button', { name: 'Nuevo torneo' }).click()
+	await page.locator('input[name="name"]').fill(nombre)
+	await page.locator('select[name="gameId"]').selectOption(String(juego.juegoId))
+	await page.locator('input[name="startDate"]').fill(base.startDate)
+	await page.locator('input[name="endDate"]').fill(base.endDate)
+	await page.getByRole('checkbox', { name: /Cerrar el día anterior/ }).check()
+	await expect(page.getByLabel('Hora de cierre de inscripción', { exact: true })).toBeDisabled()
+	await page.getByLabel('Banner opcional').setInputFiles({
+		name: 'torneo.png',
+		mimeType: 'image/png',
+		buffer: imagenPrueba,
+	})
+	await expect(page.getByAltText('Vista previa del banner')).toBeVisible()
+	await page.getByRole('button', { name: 'Guardar', exact: true }).click()
+	await expect(page.getByText('Torneo creado.')).toBeVisible()
+	const listado = await jsonOk(await request.get(API + '/api/v1/tournaments'), 200)
+	const conBanner = listado.find((t) => t.name === nombre)
+	expect(conBanner.hasBanner).toBe(true)
+	expect(conBanner.banner).toBeUndefined()
+	expect(conBanner.closePreviousDay).toBe(true)
+	expect(conBanner.registrationDeadline).toBe('2099-12-20T02:50:00Z')
+	const banner = await request.get(
+		API + '/api/v1/tournaments/' + conBanner.tournamentId + '/banner',
+	)
+	expect(banner.headers()['content-type']).toBe('image/png')
+	expect(await banner.body()).toEqual(imagenPrueba)
+	await page.goto('/torneos/' + conBanner.tournamentId)
+	await expect(page.getByAltText('Banner del torneo ' + nombre)).toBeVisible()
+	const editado = await jsonOk(
+		await request.put(API + '/api/v1/tournaments/' + conBanner.tournamentId, {
+			headers,
+			data: { ...conBanner, startDate: '2099-07-20', endDate: '2099-07-21' },
+		}),
+		200,
+	)
+	expect(editado.registrationDeadline).toBe('2099-07-20T03:50:00Z')
+
+	const sinFoto = await jsonOk(
+		await request.post(API + '/api/v1/tournaments', {
+			headers,
+			data: { ...base, name: 'Sin foto ' + prueba, state: 'FINISHED' },
+		}),
+		201,
+	)
+	await page.goto('/torneos/' + sinFoto.tournamentId)
+	await expect(page.getByRole('heading', { name: sinFoto.name, exact: true })).toBeVisible()
+	await expect(page.locator('.detalle-torneo-banner')).toHaveCount(0)
+
+	for (const torneo of [conBanner, sinFoto]) {
+		const ruta = API + '/api/v1/tournaments/' + torneo.tournamentId
+		expect((await request.delete(ruta + '/archive', { headers })).status()).toBe(204)
+		expect((await jsonOk(await request.get(ruta), 200)).archivedAt).toBeTruthy()
+	}
+	const retirados = await jsonOk(await request.get(API + '/api/v1/tournaments'), 200)
+	expect(retirados.some((t) => t.name === nombre || t.name === sinFoto.name)).toBe(false)
+	expect(
+		(
+			await request.delete(API + '/api/v1/games/' + juego.juegoId + '/archive', { headers })
+		).status(),
+	).toBe(204)
+	expect(
+		(await (await request.get(API + '/api/v1/games/estado/INACTIVO')).json()).some(
+			(g) => g.juegoId === juego.juegoId,
+		),
+	).toBe(false)
 })

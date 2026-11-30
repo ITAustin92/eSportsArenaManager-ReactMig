@@ -19,7 +19,6 @@
 	--color-transparente: transparent;
 	--color-punto-estado: currentColor;
 	--color-hero-cristal: #0e0b164d;
-	--color-hero-menu: #0e0b16e6;
 	--color-hero-linea: #c7bbdc40;
 	--degradado-hero:
 		linear-gradient(180deg, #0e0b1633 0%, #0e0b1659 35%, #0e0b1673 65%, #0e0b16 100%),
@@ -39,7 +38,6 @@
 	--sombra-avatar:
 		0 0 0 3px var(--color-superficie), 0 0 0 5px var(--color-primario), 0 12px 30px #9146ff38;
 	--sombra-navegacion: 0 8px 24px #00000020;
-	--sombra-nav-activo: inset 0 -2px var(--color-acento);
 	--radio: 16px;
 	--duracion-interaccion: 0.2s;
 	--bs-body-bg: var(--color-fondo);
